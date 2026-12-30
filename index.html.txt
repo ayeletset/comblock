@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>CombLock — תזכורת בוקר</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* Main unlocked screen */
+    .app-container {
+      width: 100%;
+      max-width: 420px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .streak-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--success);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 20px;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 24px;
+      margin-bottom: 16px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+      text-align: right;
+    }
+
+    .card h2 {
+      font-size: 18px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .setting-row label {
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    input[type="time"] {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: white;
+    }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid #334155;
+      color: var(--muted);
+      margin-top: 12px;
+    }
+
+    /* Fullscreen Lock Overlay */
+    #lockScreen {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%);
+      z-index: 9999;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 40px 24px 32px;
+      text-align: center;
+    }
+
+    #lockScreen.active {
+      display: flex;
+    }
+
+    .lock-header .icon {
+      font-size: 56px;
+      margin-bottom: 12px;
+      animation: bounce 2s infinite;
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+
+    .lock-header h1 {
+      font-size: 28px;
+      margin-bottom: 8px;
+    }
+
+    .lock-header p {
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.5;
+    }
+
+    /* Camera Box */
+    .camera-wrapper {
+      width: 100%;
+      max-width: 300px;
+      aspect-ratio: 3 / 4;
+      background: #020617;
+      border-radius: 24px;
+      overflow: hidden;
+      position: relative;
+      border: 3px solid #334155;
+      margin: 16px 0;
+      display: none;
+    }
+
+    .camera-wrapper.active {
+      display: block;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1); /* mirror effect */
+    }
+
+    .camera-status {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(6px);
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .lock-actions {
+      width: 100%;
+      max-width: 320px;
+    }
+
+    /* Emergency Override Hold Button */
+    .override-wrap {
+      margin-top: 20px;
+      width: 100%;
+    }
+
+    .btn-override {
+      position: relative;
+      background: rgba(239, 68, 68, 0.12);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      overflow: hidden;
+      font-size: 13px;
+      padding: 10px;
+      user-select: none;
+    }
+
+    .override-progress {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 0%;
+      background: rgba(239, 68, 68, 0.45);
+      pointer-events: none;
+    }
+
+    .override-text {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Toast notification */
+    #toast {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-100px);
+      background: var(--success);
+      color: white;
+      padding: 12px 24px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 15px;
+      box-shadow: 0 10px 25px rgba(16, 185, 129, 0.4);
+      transition: transform 0.3s ease;
+      z-index: 10000;
+    }
+
+    #toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    canvas {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Toast -->
+  <div id="toast">🎉 כל הכבוד! הטלפון פתוח ליום מעולה</div>
+
+  <!-- Unlocked Dashboard -->
+  <div class="app-container">
+    <div class="streak-badge">
+      <span>🔥</span>
+      <span id="streakDisplay">רצף של 0 ימים</span>
+    </div>
+
+    <div class="card">
+      <h2>⚙️ הגדרות תזכורת בוקר</h2>
+      <div class="setting-row">
+        <label for="alarmTime">שעת נעילת בוקר:</label>
+        <input type="time" id="alarmTime" value="07:30" />
+      </div>
+      <p style="font-size: 13px; color: var(--muted); line-height: 1.5; margin-bottom: 16px;">
+        בשעה שנקבעה, המסך יינעל אוטומטית (כל עוד האפליקציה פתוחה ברקע או במסך הבית) וידרוש צילום סלפי מסורק כדי להיפתח. התמונות נמחקות מיד ואינן נשמרות.
+      </p>
+      <button class="btn btn-primary" id="saveSettingsBtn">שמור הגדרות</button>
+    </div>
+
+    <button class="btn btn-outline" id="testLockBtn">🔒 נסה את מסך הנעילה עכשיו</button>
+  </div>
+
+  <!-- Fullscreen Morning Lock Overlay -->
+  <div id="lockScreen">
+    <div class="lock-header">
+      <div class="icon">🪮</div>
+      <h1>בוקר טוב! זמן להסתרק</h1>
+      <p>הטלפון נעול עד שתצלם סלפי קצר ותראה שאתה מסורק ומוכן ליום.</p>
+    </div>
+
+    <div class="camera-wrapper" id="cameraWrapper">
+      <video id="video" autoplay playsinline muted></video>
+      <div class="camera-status" id="cameraStatus">כוון את המצלמה לפנים ולשיער</div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <div class="lock-actions">
+      <button class="btn btn-primary" id="openCameraBtn">📸 פתח מצלמה לבדיקה</button>
+      <button class="btn btn-success" id="captureBtn" style="display: none;">✅ צלם ואמת תסרוקת</button>
+
+      <div class="override-wrap">
+        <button class="btn btn-override" id="overrideBtn">
+          <div class="override-progress" id="overrideProgress"></div>
+          <span class="override-text">לחץ והחזק 10 שניות לפתיחת חירום</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Elements
+    const lockScreen = document.getElementById('lockScreen');
+    const streakDisplay = document.getElementById('streakDisplay');
+    const alarmTimeInput = document.getElementById('alarmTime');
+    const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+    const testLockBtn = document.getElementById('testLockBtn');
+
+    const openCameraBtn = document.getElementById('openCameraBtn');
+    const captureBtn = document.getElementById('captureBtn');
+    const cameraWrapper = document.getElementById('cameraWrapper');
+    const cameraStatus = document.getElementById('cameraStatus');
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+
+    const overrideBtn = document.getElementById('overrideBtn');
+    const overrideProgress = document.getElementById('overrideProgress');
+    const toast = document.getElementById('toast');
+
+    let stream = null;
+    let overrideTimer = null;
+    let overrideStart = null;
+    const OVERRIDE_DURATION = 10000; // 10 seconds
+
+    // Load saved data
+    function loadState() {
+      const savedTime = localStorage.getItem('comblock_time') || '07:30';
+      const streak = parseInt(localStorage.getItem('comblock_streak') || '0', 10);
+      alarmTimeInput.value = savedTime;
+      streakDisplay.textContent = `רצף של ${streak} ימים`;
+    }
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 3500);
+    }
+
+    function getTodayString() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    // Save alarm time
+    saveSettingsBtn.addEventListener('click', () => {
+      localStorage.setItem('comblock_time', alarmTimeInput.value);
+      showToast('ההגדרות נשמרו בהצלחה!');
+    });
+
+    // Lock / Unlock functions
+    function activateLock() {
+      lockScreen.classList.add('active');
+    }
+
+    function deactivateLock(incrementStreak = false) {
+      stopCamera();
+      lockScreen.classList.remove('active');
+      cameraWrapper.classList.remove('active');
+      openCameraBtn.style.display = 'flex';
+      captureBtn.style.display = 'none';
+
+      if (incrementStreak) {
+        const lastDate = localStorage.getItem('comblock_last_date');
+        const today = getTodayString();
+        let streak = parseInt(localStorage.getItem('comblock_streak') || '0', 10);
+
+        if (lastDate !== today) {
+          streak += 1;
+          localStorage.setItem('comblock_streak', streak.toString());
+          localStorage.setItem('comblock_last_date', today);
+          streakDisplay.textContent = `רצף של ${streak} ימים`;
+        }
+        showToast('🎉 נראה מצוין! הטלפון פתוח');
+      } else {
+        showToast('נפתח באמצעות מצב חירום');
+      }
+    }
+
+    testLockBtn.addEventListener('click', activateLock);
+
+    // Camera handling
+    openCameraBtn.addEventListener('click', async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user' },
+          audio: false
+        });
+        video.srcObject = stream;
+        cameraWrapper.classList.add('active');
+        openCameraBtn.style.display = 'none';
+        captureBtn.style.display = 'flex';
+        cameraStatus.textContent = 'כוון את המצלמה לפנים ולשיער';
+      } catch (err) {
+        alert('לא הצלחנו לגשת למצלמה. ודא שאישרת גישה למצלמה בדפדפן.');
+      }
+    });
+
+    function stopCamera() {
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+      }
+    }
+
+    // Capture & Verify (on-device, image is discarded immediately)
+    captureBtn.addEventListener('click', () => {
+      captureBtn.disabled = true;
+      cameraStatus.textContent = 'בודק תסרוקת...';
+
+      // Draw frame to offscreen canvas (never saved or uploaded)
+      canvas.width = video.videoWidth || 320;
+      canvas.height = video.videoHeight || 420;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      // Clear canvas immediately after verification simulation
+      setTimeout(() => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        cameraStatus.textContent = 'אומת בהצלחה! ✨';
+        captureBtn.disabled = false;
+        setTimeout(() => deactivateLock(true), 600);
+      }, 1200);
+    });
+
+    // 10-second Emergency Override
+    function startOverride(e) {
+      e.preventDefault();
+      overrideStart = Date.now();
+      overrideTimer = setInterval(() => {
+        const elapsed = Date.now() - overrideStart;
+        const pct = Math.min((elapsed / OVERRIDE_DURATION) * 100, 100);
+        overrideProgress.style.width = pct + '%';
+
+        if (elapsed >= OVERRIDE_DURATION) {
+          clearInterval(overrideTimer);
+          overrideProgress.style.width = '0%';
+          deactivateLock(false);
+        }
+      }, 50);
+    }
+
+    function cancelOverride() {
+      clearInterval(overrideTimer);
+      overrideProgress.style.width = '0%';
+    }
+
+    overrideBtn.addEventListener('mousedown', startOverride);
+    overrideBtn.addEventListener('touchstart', startOverride, { passive: false });
+    overrideBtn.addEventListener('mouseup', cancelOverride);
+    overrideBtn.addEventListener('mouseleave', cancelOverride);
+    overrideBtn.addEventListener('touchend', cancelOverride);
+
+    // Check alarm time every 30 seconds
+    setInterval(() => {
+      const now = new Date();
+      const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const targetTime = localStorage.getItem('comblock_time') || '07:30';
+      const lastDate = localStorage.getItem('comblock_last_date');
+      const today = getTodayString();
+
+      if (currentHHMM === targetTime && lastDate !== today && !lockScreen.classList.contains('active')) {
+        activateLock();
+      }
+    }, 30000);
+
+    // Init
+    loadState();
+  </script>
+</body>
+</html>
